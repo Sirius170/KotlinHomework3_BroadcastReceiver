@@ -1,3 +1,4 @@
+
 package com.example.lab13
 
 import android.app.Service
@@ -5,50 +6,75 @@ import android.content.Intent
 import android.os.IBinder
 
 class MyService : Service() {
+
     private var channel = ""
     private lateinit var thread: Thread
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // 解析 Intent 取得字串訊息
-        intent?.extras?.let {
-            channel = it.getString("channel", "")
-        }
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int
+    ): Int {
 
+        // 取得傳入的頻道
+        channel = intent?.getStringExtra("channel") ?: ""
+
+        // 儲存本次頻道，避免 Thread 讀取到改變後的值
+        val currentChannel = channel
+
+        // 立即傳送歡迎訊息
         sendBroadcast(
-            when(channel) {
+            currentChannel,
+            when (currentChannel) {
                 "music" -> "歡迎來到音樂頻道"
                 "new" -> "歡迎來到新聞頻道"
                 "sport" -> "歡迎來到體育頻道"
                 else -> "頻道錯誤"
             }
         )
-        // 若 thread 被初始化過且正在運行，則中斷它
-        if (::thread.isInitialized && thread.isAlive)
-            thread.interrupt()
 
+        // 中斷上一個仍在執行的 Thread
+        if (::thread.isInitialized && thread.isAlive) {
+            thread.interrupt()
+        }
+
+        // 建立新的 Thread
         thread = Thread {
+
             try {
-                Thread.sleep(3000) // 延遲三秒
+                // 延遲三秒
+                Thread.sleep(3000)
+
+                // 傳送延遲訊息
                 sendBroadcast(
-                    when(channel) {
+                    currentChannel,
+                    when (currentChannel) {
                         "music" -> "即將播放本月TOP10音樂"
                         "new" -> "即將為您提供獨家新聞"
                         "sport" -> "即將播報本週NBA賽事"
                         else -> "頻道錯誤"
                     }
                 )
+
             } catch (e: InterruptedException) {
-                e.printStackTrace()
+                // Thread 被中斷時，不再傳送延遲訊息
             }
         }
 
-        thread.start() // 啟動執行緒
-        return START_STICKY
+        // 啟動 Thread
+        thread.start()
+
+        return START_NOT_STICKY
     }
 
-    override fun onBind(intent: Intent): IBinder? = null
+    override fun onBind(intent: Intent?): IBinder? = null
 
-    // 發送廣播訊息
-    private fun sendBroadcast(msg: String) =
-        sendBroadcast(Intent(channel).putExtra("msg", msg))
+    // 傳送指定頻道的廣播
+    private fun sendBroadcast(channel: String, msg: String) {
+
+        val broadcastIntent = Intent(channel)
+        broadcastIntent.putExtra("msg", msg)
+
+        sendBroadcast(broadcastIntent)
+    }
 }
